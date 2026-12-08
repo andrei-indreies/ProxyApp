@@ -1,0 +1,7 @@
+resources:
+- manager.yaml
+
+configMapGenerator:
+- name: manager-config
+  files:
+  - config.yaml=controller_config.yaml

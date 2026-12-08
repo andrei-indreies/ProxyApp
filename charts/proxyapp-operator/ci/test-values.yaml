@@ -1,0 +1,23 @@
+# Sample values used by `helm lint` and CI.
+config:
+  types:
+    public:
+      enabled: true
+      entryPoint: websecure
+      domainSuffix: example.com
+      tls:
+        mode: certResolver
+        certResolver: letsencrypt
+    private:
+      enabled: true
+      entryPoint: wss-priv
+      domainSuffix: private.example.com
+      tls:
+        mode: none
+    internal:
+      enabled: true
+      entryPoint: wss-int
+      domainSuffix: internal.example.com
+      tls:
+        mode: secretName
+        secretName: internal-wildcard-tls

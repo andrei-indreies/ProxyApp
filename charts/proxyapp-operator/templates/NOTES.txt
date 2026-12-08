@@ -1,0 +1,18 @@
+ProxyApp Operator has been deployed to namespace {{ .Release.Namespace }}.
+
+Configured ProxyApp tiers:
+{{- range $name := list "public" "private" "internal" }}
+  {{- $tier := index $.Values.config.types $name }}
+  {{- $enabled := (or (not (hasKey $tier "enabled")) $tier.enabled) }}
+  {{- if $enabled }}
+  - {{ $name }}: entryPoint={{ $tier.entryPoint }}, domainSuffix={{ $tier.domainSuffix }}, tls.mode={{ default "none" $tier.tls.mode }}
+  {{- else }}
+  - {{ $name }}: disabled
+  {{- end }}
+{{- end }}
+
+Check the operator status:
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "proxyapp-operator.fullname" . }}
+
+List ProxyApps across the cluster:
+  kubectl get proxyapps -A

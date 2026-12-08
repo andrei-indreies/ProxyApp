@@ -1,0 +1,14 @@
+# External Portainer exposed through the configured internal entryPoint.
+# Update domain and target.ip to match your environment.
+apiVersion: proxy.drewspace.ro/v1alpha1
+kind: ProxyApp
+metadata:
+  name: portainer
+  namespace: external-apps
+spec:
+  type: internal
+  domain: portainer.internal.example.com
+  target:
+    ip: 192.168.1.51
+    port: 9443
+    scheme: https

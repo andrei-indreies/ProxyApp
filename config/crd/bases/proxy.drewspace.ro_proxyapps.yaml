@@ -1,0 +1,216 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: proxyapps.proxy.drewspace.ro
+spec:
+  group: proxy.drewspace.ro
+  names:
+    kind: ProxyApp
+    listKind: ProxyAppList
+    plural: proxyapps
+    shortNames:
+    - pa
+    singular: proxyapp
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.type
+      name: Type
+      type: string
+    - jsonPath: .spec.domain
+      name: Domain
+      type: string
+    - jsonPath: .status.target
+      name: Target
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: ProxyApp is the Schema for the proxyapps API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of ProxyApp
+            properties:
+              domain:
+                description: Domain is the hostname routed to the external target.
+                maxLength: 253
+                minLength: 1
+                pattern: ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$
+                type: string
+                x-kubernetes-validations:
+                - message: domain must be a valid hostname, not an IP address
+                  rule: '!self.matches(''^[0-9.]+$'')'
+              middlewares:
+                description: Middlewares is an optional ordered list of Traefik Middlewares
+                  in the same namespace.
+                items:
+                  description: MiddlewareRef references an existing Traefik Middleware
+                    in the same namespace.
+                  properties:
+                    name:
+                      description: Name is the name of the existing Traefik Middleware
+                        in the same namespace.
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              target:
+                description: Target defines the external backend IP, port, and scheme.
+                properties:
+                  ip:
+                    description: IP is the target IPv4 address. Must not be loopback
+                      (127.0.0.0/8) or link-local (169.254.0.0/16).
+                    pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
+                    type: string
+                    x-kubernetes-validations:
+                    - message: target.ip must not be a loopback address
+                      rule: '!self.startsWith(''127.'')'
+                    - message: target.ip must not be a link-local address
+                      rule: '!self.startsWith(''169.254.'')'
+                  port:
+                    description: Port is the target TCP port (1-65535).
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                  scheme:
+                    default: http
+                    description: Scheme is the upstream protocol (http or https).
+                      Defaults to http.
+                    enum:
+                    - http
+                    - https
+                    type: string
+                required:
+                - ip
+                - port
+                type: object
+              type:
+                description: Type selects the Traefik entryPoint and domain validation
+                  rule.
+                enum:
+                - public
+                - private
+                - internal
+                type: string
+            required:
+            - domain
+            - target
+            - type
+            type: object
+          status:
+            description: status defines the observed state of ProxyApp
+            properties:
+              conditions:
+                description: Conditions represent the current state of the ProxyApp
+                  resource.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              entryPoint:
+                description: EntryPoint is the Traefik entryPoint configured for this
+                  ProxyApp.
+                type: string
+              observedGeneration:
+                description: ObservedGeneration is the most recent generation observed
+                  by the controller.
+                format: int64
+                type: integer
+              target:
+                description: Target is a formatted summary of the target endpoint
+                  for display.
+                type: string
+              url:
+                description: URL is the external URL exposed for this ProxyApp.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

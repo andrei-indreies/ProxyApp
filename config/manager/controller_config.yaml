@@ -1,0 +1,36 @@
+# Operator configuration mounted into the controller-manager Pod at /etc/proxyapp/config.yaml.
+# All enabled types MUST set domainSuffix before deploying, or the operator will refuse to start.
+types:
+  public:
+    enabled: true
+    entryPoint: websecure
+    domainSuffix: "" # REQUIRED when enabled: true (e.g. "example.com")
+    tls:
+      # mode: none | certResolver | secretName
+      mode: none
+      certResolver: ""
+      domains: []
+      # - main: "*.example.com"
+      #   sans:
+      #     - "example.com"
+      secretName: ""
+
+  private:
+    enabled: true
+    entryPoint: websecure
+    domainSuffix: "" # REQUIRED when enabled: true (e.g. "private.example.com")
+    tls:
+      mode: none
+      certResolver: ""
+      domains: []
+      secretName: ""
+
+  internal:
+    enabled: true
+    entryPoint: websecure
+    domainSuffix: "" # REQUIRED when enabled: true (e.g. "internal.example.com")
+    tls:
+      mode: none
+      certResolver: ""
+      domains: []
+      secretName: ""

@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to build and publish (e.g. v0.0.1)"
+        required: true
+        type: string
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+
+  release:
+    name: Build & Push Image and Helm Chart
+    needs:
+      - ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Resolve release tag and version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          case "${TAG}" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *)
+              echo "Tag '${TAG}' must follow SemVer vMAJOR.MINOR.PATCH (e.g. v0.0.1)"
+              exit 1
+              ;;
+          esac
+          VERSION="${TAG#v}"
+          OWNER_LC="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          IMAGE_REPO="ghcr.io/${OWNER_LC}/proxyapp"
+          CHART_OCI="oci://ghcr.io/${OWNER_LC}/charts"
+
+          IS_PRERELEASE="false"
+          case "${VERSION}" in
+            *-*) IS_PRERELEASE="true" ;;
+          esac
+
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "image_repo=${IMAGE_REPO}"
+            echo "chart_oci=${CHART_OCI}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.ver.outputs.tag }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute Docker image tags and OCI labels
+        id: docker_meta
+        run: |
+          REPO="${{ steps.ver.outputs.image_repo }}"
+          TAG="${{ steps.ver.outputs.tag }}"
+          VERSION="${{ steps.ver.outputs.version }}"
+
+          TAGS="${REPO}:${TAG},${REPO}:${VERSION}"
+          if [ "${{ steps.ver.outputs.is_prerelease }}" = "false" ]; then
+            TAGS="${TAGS},${REPO}:latest"
+          fi
+          echo "tags=${TAGS}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build and push multi-arch Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.docker_meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=proxyapp-operator
+            org.opencontainers.image.description=Kubernetes operator exposing external IP/port apps through in-cluster Traefik
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.ver.outputs.tag }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v5
+
+      - name: Lint, package, and push Helm chart to GHCR (OCI)
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          TAG="${{ steps.ver.outputs.tag }}"
+
+          helm lint charts/proxyapp-operator -f charts/proxyapp-operator/ci/test-values.yaml
+
+          mkdir -p dist
+          helm package charts/proxyapp-operator \
+            --version "${VERSION}" \
+            --app-version "${TAG}" \
+            --destination dist
+
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io \
+            --username "${{ github.actor }}" \
+            --password-stdin
+
+          helm push "dist/proxyapp-operator-${VERSION}.tgz" "${{ steps.ver.outputs.chart_oci }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          prerelease: ${{ steps.ver.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          files: dist/proxyapp-operator-${{ steps.ver.outputs.version }}.tgz

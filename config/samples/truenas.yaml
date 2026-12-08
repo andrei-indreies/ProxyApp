@@ -1,0 +1,16 @@
+# TrueNAS web UI exposed through the configured private entryPoint.
+# Update domain and target.ip to match your environment.
+apiVersion: proxy.drewspace.ro/v1alpha1
+kind: ProxyApp
+metadata:
+  name: truenas
+  namespace: external-apps
+spec:
+  type: private
+  domain: truenas.private.example.com
+  target:
+    ip: 192.168.1.50
+    port: 443
+    scheme: https
+  # middlewares:
+  #   - name: my-auth   # existing Traefik Middleware in external-apps

@@ -1,0 +1,100 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/andrei-indreies/proxyapp
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Operator routing and TLS configuration per ProxyApp type.
+# All enabled types MUST set domainSuffix at install time — there are no default domains.
+config:
+  types:
+    public:
+      # Allow ProxyApps with spec.type: public (*.domainSuffix, excluding private/internal suffixes).
+      enabled: true
+      # Traefik entryPoint name for public ProxyApps.
+      entryPoint: websecure
+      # REQUIRED when enabled is true (for example: "example.com").
+      domainSuffix: ""
+      tls:
+        # TLS mode on generated IngressRoutes:
+        # - "none"         : omit spec.tls (inherit TLS defaults from the Traefik entryPoint)
+        # - "certResolver" : set spec.tls.certResolver (and optional spec.tls.domains)
+        # - "secretName"   : set spec.tls.secretName (TLS Secret in the ProxyApp's namespace)
+        mode: none
+        certResolver: ""
+        domains: []
+        # - main: "*.example.com"
+        #   sans:
+        #     - "example.com"
+        secretName: ""
+
+    private:
+      # Allow ProxyApps with spec.type: private (single label before .domainSuffix).
+      enabled: true
+      entryPoint: websecure
+      # REQUIRED when enabled is true (for example: "private.example.com").
+      domainSuffix: ""
+      tls:
+        mode: none
+        certResolver: ""
+        domains: []
+        secretName: ""
+
+    internal:
+      # Allow ProxyApps with spec.type: internal (single label before .domainSuffix).
+      enabled: true
+      entryPoint: websecure
+      # REQUIRED when enabled is true (for example: "internal.example.com").
+      domainSuffix: ""
+      tls:
+        mode: none
+        certResolver: ""
+        domains: []
+        secretName: ""
+
+leaderElection:
+  enabled: true
+
+metrics:
+  enabled: true
+  secure: true
+  port: 8443
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 128Mi
+  requests:
+    cpu: 10m
+    memory: 64Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

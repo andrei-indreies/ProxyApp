@@ -1,0 +1,6 @@
+## Append samples of your project ##
+resources:
+- namespace.yaml
+- truenas.yaml
+- portainer.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples

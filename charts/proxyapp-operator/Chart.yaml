@@ -1,0 +1,19 @@
+apiVersion: v2
+name: proxyapp-operator
+description: Kubernetes operator that exposes external IP/port applications through in-cluster Traefik IngressRoutes and EndpointSlices.
+type: application
+version: 0.0.1
+appVersion: "v0.0.1"
+home: https://github.com/andrei-indreies/ProxyApp
+sources:
+  - https://github.com/andrei-indreies/ProxyApp
+keywords:
+  - kubernetes
+  - operator
+  - traefik
+  - ingressroute
+  - endpointslice
+  - reverse-proxy
+annotations:
+  org.opencontainers.image.source: https://github.com/andrei-indreies/ProxyApp
+  org.opencontainers.image.licenses: MIT

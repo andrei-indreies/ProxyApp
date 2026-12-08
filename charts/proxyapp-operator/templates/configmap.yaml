@@ -1,0 +1,20 @@
+{{- $types := .Values.config.types -}}
+{{- include "proxyapp-operator.validateTier" (dict "name" "public" "tier" (default dict $types.public)) -}}
+{{- include "proxyapp-operator.validateTier" (dict "name" "private" "tier" (default dict $types.private)) -}}
+{{- include "proxyapp-operator.validateTier" (dict "name" "internal" "tier" (default dict $types.internal)) -}}
+{{- $pubEnabled := (or (not (hasKey $types.public "enabled")) $types.public.enabled) -}}
+{{- $privEnabled := (or (not (hasKey $types.private "enabled")) $types.private.enabled) -}}
+{{- $intEnabled := (or (not (hasKey $types.internal "enabled")) $types.internal.enabled) -}}
+{{- if not (or $pubEnabled $privEnabled $intEnabled) -}}
+  {{- fail "At least one of config.types.{public,private,internal}.enabled must be true" -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "proxyapp-operator.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "proxyapp-operator.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- toYaml (dict "types" .Values.config.types) | nindent 4 }}
